@@ -1,7 +1,6 @@
 import { MongoClient } from 'mongodb';
 
-let client;
-let ordersCollection;
+let clientPromise;
 
 export function hasValidMongoUri() {
   const uri = String(process.env.MONGODB_URI || '').trim();
@@ -9,14 +8,16 @@ export function hasValidMongoUri() {
 }
 
 async function getCollection() {
-  if (!ordersCollection) {
+  if (!clientPromise) {
     const uri = String(process.env.MONGODB_URI || '').trim();
-    client = new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
-    await client.connect();
-    const db = client.db();
-    ordersCollection = db.collection('orders');
+    const client = new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
+    clientPromise = client.connect().catch(err => {
+      clientPromise = null;
+      throw err;
+    });
   }
-  return ordersCollection;
+  const client = await clientPromise;
+  return client.db().collection('orders');
 }
 
 export async function createOrder({ customer, items }) {
