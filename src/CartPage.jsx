@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { validateCustomer } from '../shared/orderValidation';
+import {
+  INDIAN_CITIES,
+  validateAllFields,
+  validateField,
+} from '../shared/orderValidation';
 import { getPosterPlaceholder, getPosterUrl } from './omdb';
 import { Link } from './router';
 
@@ -22,7 +26,9 @@ export default function CartPage({
 
 {
   const [form, setForm] = useState(INITIAL_FORM);
-  
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [touched, setTouched] = useState({});
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [savedOrder, setSavedOrder] = useState(null);
@@ -68,6 +74,25 @@ export default function CartPage({
     const { name, value } = e.target;
     if (error) setError('');
     setForm(prev => ({ ...prev, [name]: value }));
+    setTouched(prev => ({ ...prev, [name]: true }));
+    setFieldErrors(prev => ({
+      ...prev,
+      [name]: validateField(name, value),
+    }));
+  }
+
+  function handleBlur(e) {
+    const { name, value } = e.target;
+    setTouched(prev => ({ ...prev, [name]: true }));
+    setFieldErrors(prev => ({
+      ...prev,
+      [name]: validateField(name, value),
+    }));
+  }
+
+  function getFieldClass(name) {
+    if (!touched[name]) return '';
+    return fieldErrors[name] ? 'input-error' : 'input-valid';
   }
 
   async function handleCheckout(e) {
@@ -79,18 +104,27 @@ export default function CartPage({
       return;
     }
 
-    const validationError = validateCustomer(form);
-    if (validationError) {
-      setError(validationError);
+    const errors = validateAllFields(form);
+    const allTouched = Object.keys(INITIAL_FORM).reduce((acc, key) => {
+      acc[key] = true;
+      return acc;
+    }, {});
+    setTouched(allTouched);
+    setFieldErrors(errors);
+
+    if (Object.keys(errors).length > 0) {
+      setError('Please fix the highlighted fields before placing your order.');
       return;
     }
 
     setSubmitting(true);
 
-    try {
+    try 
+    {
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+
         body: JSON.stringify({
           customer: form,
           items: cart,
@@ -99,35 +133,55 @@ export default function CartPage({
       });
 
       const text = await res.text();
-      if (!text) {
-        if (!res.ok) {
+      if (!text) 
+        {
+        if (!res.ok) 
+          
+          {
+
           throw new Error(
             `Backend server did not respond (HTTP ${res.status}). Make sure the backend server is running (npm run server).`
+
           );
+
         }
+
         throw new Error('Server returned an empty response.');
       }
 
       let data = {};
-      try {
+      try 
+      {
         data = JSON.parse(text);
-      } catch {
+
+      } 
+      catch 
+      {
         throw new Error('Server returned an invalid response. Make sure the backend server is running.');
+
       }
-      if (!res.ok) {
+
+      if (!res.ok) 
+        {
         throw new Error(data.error || 'Failed to place order');
       }
 
 
       setSavedOrder(data.order);
       setForm(INITIAL_FORM);
+      setFieldErrors({});
+      setTouched({});
       onClearCart();
       await loadOrders();
 
     } 
-    catch (err) {
+
+
+    catch (err) 
+    {
       setError(err?.message || 'Could not save order');
     } 
+
     finally 
     {
       setSubmitting(false);
@@ -232,7 +286,7 @@ export default function CartPage({
             </div>
           </div>
 
-          <form className="checkout-form" onSubmit={handleCheckout}>
+          <form className="checkout-form" onSubmit={handleCheckout} noValidate>
             <h3>Buyer Details</h3>
             <p className="checkout-subtitle">
               Fill in your details to complete the purchase and save your order to the database.
@@ -240,17 +294,20 @@ export default function CartPage({
 
             {error && <p className="form-error">{error}</p>}
 
-{/* Buyer Details */}
             <label>
               Full Name
               <input
                 type="text"
                 name="name"
-                required
-                placeholder="John Doe"
+                className={getFieldClass('name')}
+                placeholder="Rahul Sharma"
                 value={form.name}
                 onChange={handleChange}
+                onBlur={handleBlur}
               />
+              {touched.name && fieldErrors.name && (
+                <span className="field-error">{fieldErrors.name}</span>
+              )}
             </label>
 
             <label>
@@ -258,11 +315,15 @@ export default function CartPage({
               <input
                 type="email"
                 name="email"
-                required
-                placeholder="john@example.com"
+                className={getFieldClass('email')}
+                placeholder="rahul@example.com"
                 value={form.email}
                 onChange={handleChange}
+                onBlur={handleBlur}
               />
+              {touched.email && fieldErrors.email && (
+                <span className="field-error">{fieldErrors.email}</span>
+              )}
             </label>
 
             <label>
@@ -270,12 +331,16 @@ export default function CartPage({
               <input
                 type="tel"
                 name="phone"
-                required
                 maxLength={20}
-                placeholder="+1 555 123 4567"
+                className={getFieldClass('phone')}
+                placeholder="+91 98765 43210"
                 value={form.phone}
                 onChange={handleChange}
+                onBlur={handleBlur}
               />
+              {touched.phone && fieldErrors.phone && (
+                <span className="field-error">{fieldErrors.phone}</span>
+              )}
             </label>
 
             <label>
@@ -283,40 +348,56 @@ export default function CartPage({
               <input
                 type="text"
                 name="address"
-                required
-                minLength={5}
                 maxLength={200}
-                placeholder="123 Main Street"
+                className={getFieldClass('address')}
+                placeholder="Flat 4B, MG Road"
                 value={form.address}
                 onChange={handleChange}
+                onBlur={handleBlur}
               />
+              {touched.address && fieldErrors.address && (
+                <span className="field-error">{fieldErrors.address}</span>
+              )}
             </label>
 
             <div className="form-row">
               <label>
-                City
-                <input
-                  type="text"
+                City (India)
+                <select
                   name="city"
-                  required
-                  minLength={2}
-                  maxLength={60}
-                  placeholder="Mumbai"
+                  className={getFieldClass('city')}
                   value={form.city}
                   onChange={handleChange}
-                />
+                  onBlur={handleBlur}
+                >
+                  <option value="">Select a city</option>
+                  {INDIAN_CITIES.map(city => (
+                    <option key={city} value={city}>
+                      {city}
+                    </option>
+                  ))}
+                </select>
+                {touched.city && fieldErrors.city && (
+                  <span className="field-error">{fieldErrors.city}</span>
+                )}
               </label>
 
               <label>
-                Postal Code
+                PIN Code
                 <input
                   type="text"
                   name="postalCode"
-                  required
+                  inputMode="numeric"
+                  maxLength={6}
+                  className={getFieldClass('postalCode')}
                   placeholder="400001"
                   value={form.postalCode}
                   onChange={handleChange}
+                  onBlur={handleBlur}
                 />
+                {touched.postalCode && fieldErrors.postalCode && (
+                  <span className="field-error">{fieldErrors.postalCode}</span>
+                )}
               </label>
             </div>
 
@@ -324,13 +405,18 @@ export default function CartPage({
               Payment Method
               <select
                 name="paymentMethod"
+                className={getFieldClass('paymentMethod')}
                 value={form.paymentMethod}
                 onChange={handleChange}
+                onBlur={handleBlur}
               >
                 <option value="Card">Credit / Debit Card</option>
                 <option value="UPI">UPI</option>
                 <option value="Cash on Delivery">Cash on Delivery</option>
               </select>
+              {touched.paymentMethod && fieldErrors.paymentMethod && (
+                <span className="field-error">{fieldErrors.paymentMethod}</span>
+              )}
             </label>
 
             <button
