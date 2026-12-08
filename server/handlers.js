@@ -1,4 +1,5 @@
 import { createOrder, hasValidMongoUri, listOrders } from './mongoDb.js';
+import { validateCustomer } from '../shared/orderValidation.js';
 
 export function sendJson(res, status, data) {
   res.writeHead(status, {
@@ -57,24 +58,9 @@ function validateOrderPayload(body) {
   const customer = body?.customer || {};
   const items = Array.isArray(body?.items) ? body.items : [];
 
-  const requiredFields = {
-    name: 'Full name',
-    email: 'Email',
-    phone: 'Phone number',
-    address: 'Address',
-    city: 'City',
-    postalCode: 'Postal code',
-    paymentMethod: 'Payment method',
-  };
-
-  for (const field in requiredFields) {
-    if (!String(customer[field] || '').trim()) {
-      return `${requiredFields[field]} is required`;
-    }
-  }
-
-  if (!String(customer.email).includes('@')) {
-    return 'Please enter a valid email address';
+  const customerError = validateCustomer(customer);
+  if (customerError) {
+    return customerError;
   }
 
   if (items.length === 0) {

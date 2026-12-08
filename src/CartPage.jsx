@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { validateCustomer } from '../shared/orderValidation';
 import { getPosterPlaceholder, getPosterUrl } from './omdb';
 import { Link } from './router';
 
@@ -65,6 +66,7 @@ export default function CartPage({
 
   function handleChange(e) {
     const { name, value } = e.target;
+    if (error) setError('');
     setForm(prev => ({ ...prev, [name]: value }));
   }
 
@@ -74,6 +76,12 @@ export default function CartPage({
 
     if (cart.length === 0) {
       setError('Add at least one movie to your cart first.');
+      return;
+    }
+
+    const validationError = validateCustomer(form);
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
@@ -263,6 +271,7 @@ export default function CartPage({
                 type="tel"
                 name="phone"
                 required
+                maxLength={20}
                 placeholder="+1 555 123 4567"
                 value={form.phone}
                 onChange={handleChange}
@@ -275,6 +284,8 @@ export default function CartPage({
                 type="text"
                 name="address"
                 required
+                minLength={5}
+                maxLength={200}
                 placeholder="123 Main Street"
                 value={form.address}
                 onChange={handleChange}
@@ -288,6 +299,8 @@ export default function CartPage({
                   type="text"
                   name="city"
                   required
+                  minLength={2}
+                  maxLength={60}
                   placeholder="Mumbai"
                   value={form.city}
                   onChange={handleChange}
